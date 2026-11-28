@@ -22,7 +22,7 @@
     fdutmp = open_read(UTMP_FILE); \
     if (fdutmp == -1) _exit(0); \
     substdio_fdbuf(&ssutmp,read,fdutmp,bufutmp,sizeof(bufutmp))
-#define UTMP_READ_MORE (substdio_get(&ssutmp,ut,sizeof(utm)) == sizeof(utm))
+#define UTMP_READ_MORE (substdio_get(&ssutmp,(char *)&ut,sizeof(utm)) == sizeof(utm))
 #define UTMP_TYPE_MATCHES 1
 
 #endif
