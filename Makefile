@@ -4,8 +4,8 @@
 LIBRESOLV=$$(head -n 1 conf-lib)
 
 VPOPMAIL_DIR=$$(getent passwd $$(head -n 9 conf-users | tail -1) | cut -d: -f6)
-VPOPMAIL_INC=-I$(VPOPMAIL_DIR)/include
-VPOPMAIL_LIBS=$$(head -n 1 $(VPOPMAIL_DIR)/etc/lib_deps) `cat dns.lib`
+VPOPMAIL_INC=`cat $(VPOPMAIL_DIR)/etc/inc_deps`
+VPOPMAIL_LIBS=`cat $(VPOPMAIL_DIR)/etc/lib_deps`
 
 SMTPD_CHKUSER_OBJ=chkuser.o dns.o utf8.o
 
