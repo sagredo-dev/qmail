@@ -146,12 +146,12 @@ int ipme_init()
       len = sizeof(*ifr);
     if (ifr->ifr_addr.sa_family == AF_INET) {
       sin = (struct sockaddr_in *) &ifr->ifr_addr;
-      byte_copy(&ix.ip,4,&sin->sin_addr);
+      byte_copy((char *)&ix.ip,4,(const char *)&sin->sin_addr);
       if (ioctl(s,SIOCGIFFLAGS,x) == 0)
         if (ifr->ifr_flags & IFF_UP)
         {
           if (!ipalloc_append(&ipme,&ix)) { close(s);  ipme_init_retclean(0); }
-          if (!ipalloc_address_append(&ipme_mask,&ix_mask)) { close(s);  ipme_init_retclean(0); }
+          if (!ipalloc_address_append(&ipme_mask,&ix_mask.ip)) { close(s); ipme_init_retclean(0); }
         }
     }
 #else
