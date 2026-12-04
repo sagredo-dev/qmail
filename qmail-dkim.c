@@ -413,7 +413,7 @@ write_signature(char *domain, DKIMSignOptions *opts, size_t selector_size)
 		} else {
 			ptr = env_get("DKIMSIGN");
 			/*- don't allow DKIMSIGN to be altered by last field in dkimkeys */
-			if (str_diff(ptr, keyfn) && !env_put2("DKIMSIGN", keyfn))
+			if ((!ptr || str_diff(ptr, keyfn)) && !env_put2("DKIMSIGN", keyfn))
 				die(51, 1);
 			ptr = env_get("DKIMSIGNOPTIONS");
 			if (!dkimsignoptions || str_diff(dkimsignoptions, ptr)) {
