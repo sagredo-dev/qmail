@@ -1,5 +1,14 @@
 # ChangeLog
 
+- Dec 4, 2026
+  - Fix NULL pointer dereference when DKIMSIGN is unset in qmail-dkim (tx Bartos-Elekes Zsolt)
+  - Makefile: grab vpopmail's inc_deps to avoid a compilation break at least on clang 22.1.6
+  - Fix utmp pointer type compatibility in qbiff
+  - Fix pointer type mismatches in ipme.c on clang 22.1.6
+  - Fix time() argument type compatibility with clang 22.1.6
+  - Read vpopmail include paths from inc_deps when compiling chkuser.c
+  - softlimit values updated for vckpwd using new hashes of vpopmail-5.7. Dropped control/softlimit
+
 - Nov 16, 2026
   - bug fix in policy.c: fix argument count reset when parsing consecutive policy types
 
