@@ -1,5 +1,15 @@
 # ChangeLog
 
+- Dec 4, 2026
+  - Fix NULL pointer dereference when DKIMSIGN is unset in qmail-dkim (tx Bartos-Elekes Zsolt)
+  - Fix utmp pointer type compatibility in qbiff
+  - Fix pointer type mismatches in ipme.c on clang 22.1.6
+  - Fix time() argument type compatibility with clang 22.1.6
+  - softlimit values updated for vckpwd using new hashes of vpopmail-5.7. Dropped control/softlimit
+
+- Nov 16, 2026
+  - bug fix in policy.c: fix argument count reset when parsing consecutive policy types
+
 - Nov 11, 2026
   - sendmail.c: Fix null reverse-path handling in sendmail -f option
   - fix stray \ before # in qmailctl causing warning
