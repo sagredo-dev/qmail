@@ -5,6 +5,10 @@ LIBRESOLV=$$(head -n 1 conf-lib)
 
 DEFINES=-DEXTERNAL_TODO # use to enable external todo
 
+DKIMHDRS = dkim.h dkimbase.h dkimsign.h dkimverify.h time_t_size.h
+DKIMSRCS = dkimfuncs.cpp dkimbase.cpp
+DKIMOBJS = $(DKIMSRCS:.cpp=.o)
+
 SHELL=/bin/sh
 
 default: it
@@ -117,16 +121,16 @@ compile auto_split.c
 
 auto_uids.c: \
 auto-uid auto-gid conf-users conf-groups
-	( ./auto-uid auto_uida `head -1 conf-users` \
-	&&./auto-uid auto_uidd `head -2 conf-users | tail -1` \
-	&&./auto-uid auto_uidl `head -3 conf-users | tail -1` \
-	&&./auto-uid auto_uido `head -4 conf-users | tail -1` \
-	&&./auto-uid auto_uidp `head -5 conf-users | tail -1` \
-	&&./auto-uid auto_uidq `head -6 conf-users | tail -1` \
-	&&./auto-uid auto_uidr `head -7 conf-users | tail -1` \
-	&&./auto-uid auto_uids `head -8 conf-users | tail -1` \
-	&&./auto-gid auto_gidq `head -1 conf-groups` \
-	&&./auto-gid auto_gidn `head -2 conf-groups | tail -1` \
+	( ./auto-uid auto_uida `head -n 1 conf-users` \
+	&&./auto-uid auto_uidd `head -n 2 conf-users | tail -1` \
+	&&./auto-uid auto_uidl `head -n 3 conf-users | tail -1` \
+	&&./auto-uid auto_uido `head -n 4 conf-users | tail -1` \
+	&&./auto-uid auto_uidp `head -n 5 conf-users | tail -1` \
+	&&./auto-uid auto_uidq `head -n 6 conf-users | tail -1` \
+	&&./auto-uid auto_uidr `head -n 7 conf-users | tail -1` \
+	&&./auto-uid auto_uids `head -n 8 conf-users | tail -1` \
+	&&./auto-gid auto_gidq `head -n 1 conf-groups` \
+	&&./auto-gid auto_gidn `head -n 2 conf-groups | tail -1` \
 	) > auto_uids.c.tmp && mv auto_uids.c.tmp auto_uids.c
 
 auto_uids.o: \
@@ -144,6 +148,10 @@ compile auto_usera.c
 base64.o: \
 compile base64.c base64.h stralloc.h substdio.h str.h
 	./compile base64.c
+
+base64sub.o: \
+compile base64sub.c base64.h stralloc.h substdio.h str.h
+	./compile base64sub.c
 
 md5c.o : \
 compile md5c.c md5.h
@@ -198,7 +206,7 @@ binm3+df.sh conf-qmail
 bouncesaying: \
 load bouncesaying.o strerr.a error.a substdio.a str.a wait.a
 	./load bouncesaying strerr.a error.a substdio.a str.a \
-	wait.a 
+	wait.a
 
 bouncesaying.0: \
 bouncesaying.1
@@ -304,13 +312,20 @@ compile cdbmss.c readwrite.h seek.h alloc.h cdbmss.h cdbmake.h \
 uint32.h substdio.h
 	./compile cdbmss.c
 
+channels.h: \
+conf-channels channels.g
+	cat channels.g \
+	| sed s}NUMCHANNELS}"`head -n 1 conf-channels`"}g \
+	> channels.h
+	chmod 644 channels.h
+
 check: \
 it man
 	./instcheck
 
 chkshsgr: \
 load chkshsgr.o
-	./load chkshsgr 
+	./load chkshsgr
 
 chkshsgr.o: \
 compile chkshsgr.c exit.h
@@ -318,7 +333,7 @@ compile chkshsgr.c exit.h
 
 chkspawn: \
 load chkspawn.o substdio.a error.a str.a fs.a auto_spawn.o
-	./load chkspawn substdio.a error.a str.a fs.a auto_spawn.o 
+	./load chkspawn substdio.a error.a str.a fs.a auto_spawn.o
 
 chkspawn.o: \
 compile chkspawn.c substdio.h subfd.h substdio.h fmt.h select.h \
@@ -398,6 +413,9 @@ compile control.c readwrite.h open.h getln.h stralloc.h gen_alloc.h \
 substdio.h error.h control.h alloc.h scan.h
 	./compile control.c
 
+.cpp.o:
+	c++ -g -I. -DHAVE_EVP_SHA256 $(CFLAGS) $(INCL) -c $<
+
 custom_error.o: \
 compile custom_error.c qmail.h custom_error.h
 	./compile custom_error.c
@@ -432,6 +450,27 @@ compile trydrent.c direntry.h1 direntry.h2
 	( ./compile trydrent.c >/dev/null 2>&1 \
 	&& cat direntry.h2 || cat direntry.h1 ) > direntry.h
 	rm -f trydrent.o
+
+dkimfuncs.o: dkimfuncs.cpp time_t_size.h
+	c++ -g -DHAVE_EVP_SHA256 -c dkimfuncs.cpp
+
+dkimverify.o: dkim.h dns_text.h dkimverify.h dkimverify.cpp time_t_size.h
+	c++ -g -DHAVE_EVP_SHA256 -c dkimverify.cpp
+
+dkimsign.o: dkim.h dkimsign.h dkimsign.cpp
+	c++ -g -DHAVE_EVP_SHA256 -c dkimsign.cpp
+
+dkim: libdkim.a dkim.o dns_text.h dns_text.o \
+error.o alloc.o alloc_re.o str.a stralloc.a dns.lib
+	c++ -o dkim $(LFLAGS) -L. dkim.o dns_text.o str.a \
+	error.o alloc.o alloc_re.o stralloc.a libdkim.a \
+	`cat dns.lib` -lcrypto
+
+dkim.o: dkim.c $(DKIMHDRS)
+	./compile -c -g -DHAVE_OPENSSL_EVP_H -DHAVE_EVP_SHA256 -I. -DHAVE_EVP_SHA256 dkim.c
+
+dns_text.o: compile dns_text.c dns.h dns_text.h
+	./compile -I. dns_text.c
 
 dns.lib: \
 tryrsolv.c compile load socket.lib dns.o ipalloc.o strsalloc.o ip.o \
@@ -530,6 +569,10 @@ dot-qmail.9 conf-break conf-spawn
 	| sed s}BREAK}"`head -n 1 conf-break`"}g \
 	| sed s}SPAWN}"`head -n 1 conf-spawn`"}g \
 	> dot-qmail.5
+
+eai.o: \
+compile eai.c
+	./compile eai.c
 
 elq: \
 warn-auto.sh elq.sh conf-qmail conf-break conf-split
@@ -664,6 +707,11 @@ scan_ulong.o scan_8long.o
 	./makelib fs.a fmt_str.o fmt_strn.o fmt_uint.o fmt_uint0.o \
 	fmt_ulong.o scan_ulong.o scan_8long.o
 
+getDomainToken.o: \
+compile getDomainToken.c getDomainToken.h \
+parse_env.h wildmat.h
+	./compile getDomainToken.c
+
 getln.a: \
 makelib getln.o getln2.o
 	./makelib getln.a getln.o getln2.o
@@ -736,6 +784,13 @@ chkshsgr warn-shsgr tryshsgr.c compile load
 	hasshsgr.h
 	rm -f tryshsgr.o tryshsgr
 
+hastai.h: \
+trytai.c compile load
+	(( ./compile trytai.c && ./load trytai -ltai) >/dev/null \
+	2>&1 \
+	&& echo \#define HASTAI 1 || exit 0 ) > hastai.h
+	rm -f trytai.o trytai
+
 haswaitp.h: \
 trywaitp.c compile load
 	( ( ./compile trywaitp.c && ./load trywaitp ) >/dev/null \
@@ -748,6 +803,9 @@ compile headerbody.c stralloc.h gen_alloc.h substdio.h getln.h \
 hfield.h headerbody.h
 	./compile headerbody.c
 
+helodnscheck: helodnscheck.cpp
+	c++ -o helodnscheck helodnscheck.cpp
+
 hfield.o: \
 compile hfield.c hfield.h
 	./compile hfield.c
@@ -755,13 +813,6 @@ compile hfield.c hfield.h
 hier.o: \
 compile hier.c auto_qmail.h auto_split.h auto_uids.h fmt.h fifo.h channels.h
 	./compile $(DEFINES) hier.c
-
-channels.h: \
-conf-channels channels.g
-	cat channels.g \
-	| sed s}NUMCHANNELS}"`head -n 1 conf-channels`"}g \
-	> channels.h
-	chmod 644 channels.h
 
 home: \
 home.sh conf-qmail
@@ -865,6 +916,10 @@ instcheck home home+df proc proc+df binm1 binm1+df binm2 binm2+df \
 binm3 binm3+df srsfilter surblqueue dknewkey qmail-todo spfquery update_tmprsadh \
 helodnscheck
 
+libdkim.a: $(DKIMOBJS) dkimverify.o dkimsign.o makelib time_t_size.h
+	rm -f libdkim.a
+	./makelib libdkim.a $(DKIMOBJS) dkimsign.o dkimverify.o
+
 load: \
 make-load warn-auto.sh systype
 	( cat warn-auto.sh; ./make-load "`cat systype`" ) > load
@@ -902,7 +957,7 @@ getln.a env.a open.a strerr.a stralloc.a alloc.a substdio.a error.a \
 str.a fs.a datetime.a
 	./load maildir2mbox maildir.o prioq.o now.o myctime.o \
 	gfrom.o lock.a getln.a env.a open.a strerr.a stralloc.a \
-	alloc.a substdio.a error.a str.a fs.a datetime.a 
+	alloc.a substdio.a error.a str.a fs.a datetime.a
 
 maildir2mbox.0: \
 maildir2mbox.1
@@ -917,7 +972,7 @@ strerr.h
 
 maildirmake: \
 load maildirmake.o strerr.a substdio.a error.a str.a
-	./load maildirmake strerr.a substdio.a error.a str.a 
+	./load maildirmake strerr.a substdio.a error.a str.a
 
 maildirmake.0: \
 maildirmake.1
@@ -933,7 +988,7 @@ getln.a env.a open.a strerr.a stralloc.a alloc.a substdio.a error.a \
 str.a
 	./load maildirwatch hfield.o headerbody.o maildir.o \
 	prioq.o now.o getln.a env.a open.a strerr.a stralloc.a \
-	alloc.a substdio.a error.a str.a 
+	alloc.a substdio.a error.a str.a
 
 maildirwatch.0: \
 maildirwatch.1
@@ -965,18 +1020,6 @@ maildirquota.o: \
 compile maildirquota.c maildirquota.h maildirmisc.h numlib.h
 	./compile maildirquota.c
 
-overmaildirquota.o: \
-compile overmaildirquota.c 
-	./compile overmaildirquota.c
-
-strtimet.o: \
-compile strtimet.c 
-	./compile strtimet.c
-
-strpidt.o: \
-compile strpidt.c 
-	./compile strpidt.c
-
 mailsubj: \
 warn-auto.sh mailsubj.sh conf-qmail conf-break conf-split
 	cat warn-auto.sh mailsubj.sh \
@@ -989,6 +1032,15 @@ warn-auto.sh mailsubj.sh conf-qmail conf-break conf-split
 mailsubj.0: \
 mailsubj.1
 	nroff -man mailsubj.1 > mailsubj.0
+
+cert cert-req: Makefile-cert
+	@$(MAKE) -sf Makefile-cert $@
+
+Makefile-cert: \
+conf-qmail conf-users conf-groups Makefile-cert.mk
+	@cat Makefile-cert.mk \
+	| sed s}QMAIL}"`head -n 1 conf-qmail`"}g \
+	> $@
 
 make-compile: \
 make-compile.sh auto-ccld.sh
@@ -1011,6 +1063,9 @@ make-makelib warn-auto.sh systype
 	makelib
 	chmod 755 makelib
 
+makeargs.o: compile makeargs.c alloc.h str.h alloc.h stralloc.h
+	./compile makeargs.c
+
 man: \
 qmail-local.0 qmail-lspawn.0 qmail-getpw.0 qmail-remote.0 \
 qmail-rspawn.0 qmail-clean.0 qmail-send.0 qmail-start.0 splogger.0 \
@@ -1028,6 +1083,10 @@ surblfilter.0 qmail-qfilter.0
 mbox.0: \
 mbox.5
 	nroff -man mbox.5 > mbox.0
+
+mess822_ok.o: \
+compile mess822_ok.c uint64.h
+	./compile mess822_ok.c
 
 myctime.o: \
 compile myctime.c datetime.h fmt.h myctime.h
@@ -1080,6 +1139,14 @@ open_write.o: \
 compile open_write.c open.h
 	./compile open_write.c
 
+overmaildirquota.o: \
+compile overmaildirquota.c
+	./compile overmaildirquota.c
+
+parse_env.o: \
+compile parse_env.c parse_env.h
+	./compile parse_env.c
+
 pinq: \
 warn-auto.sh pinq.sh conf-qmail conf-break conf-split
 	cat warn-auto.sh pinq.sh \
@@ -1089,11 +1156,17 @@ warn-auto.sh pinq.sh conf-qmail conf-break conf-split
 	> pinq
 	chmod 755 pinq
 
+policy.o: policy.c policy.h conf-policy conf-qmail
+	@cat conf-policy \
+	| sed s}QMAILDIR}"`head -n 1 conf-qmail`"}g \
+	> conf-policy.temp
+	./compile policy.c `head -n 1 conf-policy.temp`
+
 predate: \
 load predate.o datetime.a strerr.a sig.a fd.a wait.a substdio.a \
 error.a str.a fs.a
 	./load predate datetime.a strerr.a sig.a fd.a wait.a \
-	substdio.a error.a str.a fs.a 
+	substdio.a error.a str.a fs.a
 
 predate.o: \
 compile predate.c datetime.h fork.h wait.h fd.h fmt.h strerr.h \
@@ -1104,7 +1177,7 @@ preline: \
 load preline.o strerr.a fd.a wait.a sig.a env.a getopt.a substdio.a \
 error.a str.a
 	./load preline strerr.a fd.a wait.a sig.a env.a getopt.a \
-	substdio.a error.a str.a 
+	substdio.a error.a str.a
 
 preline.0: \
 preline.1
@@ -1151,7 +1224,7 @@ qbiff: \
 load qbiff.o headerbody.o hfield.o getln.a env.a open.a stralloc.a \
 alloc.a substdio.a error.a str.a
 	./load qbiff headerbody.o hfield.o getln.a env.a open.a \
-	stralloc.a alloc.a substdio.a error.a str.a 
+	stralloc.a alloc.a substdio.a error.a str.a
 
 qbiff.0: \
 qbiff.1
@@ -1363,7 +1436,7 @@ load qmail-newmvrt.o cdbmss.o getln.a open.a cdbmake.a seek.a case.a \
 stralloc.a alloc.a strerr.a substdio.a error.a str.a auto_qmail.o
 	./load qmail-newmvrt cdbmss.o getln.a open.a cdbmake.a \
 	seek.a case.a stralloc.a alloc.a strerr.a substdio.a \
-	error.a str.a auto_qmail.o 
+	error.a str.a auto_qmail.o
 
 qmail-newmvrt.o: \
 compile qmail-newmvrt.c strerr.h stralloc.h gen_alloc.h substdio.h \
@@ -1376,7 +1449,7 @@ load qmail-newmrh.o cdbmss.o getln.a open.a cdbmake.a seek.a case.a \
 stralloc.a alloc.a strerr.a substdio.a error.a str.a auto_qmail.o
 	./load qmail-newmrh cdbmss.o getln.a open.a cdbmake.a \
 	seek.a case.a stralloc.a alloc.a strerr.a substdio.a \
-	error.a str.a auto_qmail.o 
+	error.a str.a auto_qmail.o
 
 qmail-newmrh.0: \
 qmail-newmrh.8
@@ -1401,7 +1474,7 @@ load qmail-newu.o cdbmss.o getln.a open.a seek.a cdbmake.a case.a \
 stralloc.a alloc.a substdio.a error.a str.a auto_qmail.o
 	./load qmail-newu cdbmss.o getln.a open.a seek.a cdbmake.a \
 	case.a stralloc.a alloc.a substdio.a error.a str.a \
-	auto_qmail.o 
+	auto_qmail.o
 
 qmail-newu.0: \
 qmail-newu.8
@@ -1467,7 +1540,7 @@ stralloc.a alloc.a substdio.a error.a str.a fs.a auto_usera.o \
 auto_break.o auto_qmail.o
 	./load qmail-pw2u constmap.o control.o open.a getln.a \
 	case.a getopt.a stralloc.a alloc.a substdio.a error.a str.a \
-	fs.a auto_usera.o auto_break.o auto_qmail.o 
+	fs.a auto_usera.o auto_break.o auto_qmail.o
 
 qmail-pw2u.0: \
 qmail-pw2u.8
@@ -1534,7 +1607,7 @@ load qmail-qmqpd.o received.o now.o date822fmt.o qmail.o auto_qmail.o \
 env.a substdio.a sig.a error.a wait.a fd.a str.a datetime.a fs.a
 	./load qmail-qmqpd received.o now.o date822fmt.o qmail.o \
 	auto_qmail.o env.a substdio.a sig.a error.a wait.a fd.a \
-	str.a datetime.a fs.a 
+	str.a datetime.a fs.a
 
 qmail-qmqpd.0: \
 qmail-qmqpd.8
@@ -1553,7 +1626,7 @@ str.a fs.a auto_qmail.o
 	./load qmail-qmtpd rcpthosts.o control.o constmap.o \
 	received.o date822fmt.o now.o qmail.o cdb.a fd.a wait.a \
 	datetime.a open.a getln.a sig.a case.a env.a stralloc.a \
-	alloc.a substdio.a error.a str.a fs.a auto_qmail.o 
+	alloc.a substdio.a error.a str.a fs.a auto_qmail.o
 
 qmail-qmtpd.0: \
 qmail-qmtpd.8
@@ -1571,7 +1644,7 @@ open.a getln.a stralloc.a alloc.a substdio.a error.a str.a fs.a \
 auto_qmail.o auto_split.o
 	./load qmail-qread fmtqfn.o readsubdir.o date822fmt.o \
 	datetime.a open.a getln.a stralloc.a alloc.a substdio.a \
-	error.a str.a fs.a auto_qmail.o auto_split.o 
+	error.a str.a fs.a auto_qmail.o auto_split.o
 
 qmail-qread.0: \
 qmail-qread.8
@@ -1615,19 +1688,11 @@ alloc.h substdio.h datetime.h now.h datetime.h triggerpull.h extra.h \
 auto_qmail.h auto_uids.h date822fmt.h fmtqfn.h
 	./compile qmail-queue.c
 
-utf8.o: \
-compile utf8.c
-	./compile utf8.c
-
-eai.o: \
-compile eai.c
-	./compile eai.c
-
 qmail-remote: \
 load qmail-remote.o control.o constmap.o timeoutread.o timeoutwrite.o \
 timeoutconn.o tcpto.o now.o dns.o ip.o ipalloc.o strsalloc.o ipme.o ipalloc_address.o quote.o \
 ndelay.a case.a sig.a open.a lock.a seek.a getln.a stralloc.a alloc.a \
-substdio.a error.a str.a fs.a auto_qmail.o \
+substdio.a error.a str.a fs.a auto_qmail.o tls.o ssl_timeoutio.o \
 base64.o md5c.o hmac_md5.o utf8.o eai.o \
 dns.lib socket.lib
 	./load qmail-remote control.o constmap.o timeoutread.o \
@@ -1647,7 +1712,7 @@ compile qmail-remote.c sig.h stralloc.h gen_alloc.h substdio.h \
 subfd.h substdio.h scan.h case.h error.h auto_qmail.h control.h dns.h \
 alloc.h quote.h ip.h ipalloc.h strsalloc.h ip.h gen_alloc.h ipme.h ip.h ipalloc.h strsalloc.h \
 gen_alloc.h gen_allocdefs.h str.h now.h datetime.h exit.h constmap.h \
-tcpto.h readwrite.h timeoutconn.h timeoutread.h timeoutwrite.h eai.h utf8.h
+tcpto.h readwrite.h timeoutconn.h timeoutread.h timeoutwrite.h eai.h utf8.h tls.h ssl_timeoutio.h
 	./compile qmail-remote.c
 
 qmail-rspawn: \
@@ -1710,7 +1775,7 @@ auto_patrn.o auto_spawn.o auto_split.o
 	./load qmail-showctl auto_uids.o control.o open.a getln.a \
 	stralloc.a alloc.a substdio.a error.a str.a fs.a \
 	auto_qmail.o auto_break.o auto_patrn.o auto_spawn.o \
-	auto_split.o 
+	auto_split.o
 
 qmail-showctl.0: \
 qmail-showctl.8
@@ -1755,12 +1820,12 @@ substdio.h alloc.h auto_qmail.h control.h received.h constmap.h \
 error.h ipme.h ip.h ipalloc.h strsalloc.h ip.h gen_alloc.h ip.h qmail.h qmail-spp.h \
 substdio.h strerr.h str.h fmt.h scan.h byte.h case.h env.h now.h datetime.h \
 exit.h rcpthosts.h timeoutread.h timeoutwrite.h commands.h spf.h dns.h base64.h \
-cdb.h
+cdb.h tls.h ssl_timeoutio.h
 	./compile qmail-smtpd.c
 
 qmail-start: \
 load qmail-start.o prot.o fd.a auto_uids.o
-	./load qmail-start prot.o fd.a auto_uids.o 
+	./load qmail-start prot.o fd.a auto_uids.o
 
 qmail-start.0: \
 qmail-start.8
@@ -1782,7 +1847,7 @@ qmail-tcpok: \
 load qmail-tcpok.o open.a lock.a strerr.a substdio.a error.a str.a \
 auto_qmail.o
 	./load qmail-tcpok open.a lock.a strerr.a substdio.a \
-	error.a str.a auto_qmail.o 
+	error.a str.a auto_qmail.o
 
 qmail-tcpok.0: \
 qmail-tcpok.8
@@ -1797,7 +1862,7 @@ qmail-tcpto: \
 load qmail-tcpto.o ip.o now.o open.a lock.a substdio.a error.a str.a \
 fs.a auto_qmail.o
 	./load qmail-tcpto ip.o now.o open.a lock.a substdio.a \
-	error.a str.a fs.a auto_qmail.o 
+	error.a str.a fs.a auto_qmail.o
 
 qmail-tcpto.0: \
 qmail-tcpto.8
@@ -1871,11 +1936,15 @@ gen_alloc.h error.h gen_alloc.h gen_allocdefs.h headerbody.h exit.h \
 open.h quote.h qmail.h substdio.h
 	./compile qreceipt.c
 
+qregex.o: \
+compile qregex.c qregex.h case.h stralloc.h constmap.h substdio.h byte.h env.h
+	./compile qregex.c
+
 qsmhook: \
 load qsmhook.o sig.a case.a fd.a wait.a getopt.a env.a stralloc.a \
 alloc.a substdio.a error.a str.a
 	./load qsmhook sig.a case.a fd.a wait.a getopt.a env.a \
-	stralloc.a alloc.a substdio.a error.a str.a 
+	stralloc.a alloc.a substdio.a error.a str.a
 
 qsmhook.o: \
 compile qsmhook.c fd.h stralloc.h gen_alloc.h readwrite.h sgetopt.h \
@@ -1911,6 +1980,11 @@ remoteinfo.o: \
 compile remoteinfo.c byte.h substdio.h ip.h fmt.h timeoutconn.h \
 timeoutread.h timeoutwrite.h remoteinfo.h
 	./compile remoteinfo.c
+
+report.o: \
+compile report.c substdio.h subfd.h strerr.h report.h \
+getDomainToken.h
+	./compile report.c
 
 scan_8long.o: \
 compile scan_8long.c scan.h
@@ -1955,7 +2029,7 @@ sendmail: \
 load sendmail.o env.a getopt.a alloc.a substdio.a error.a str.a \
 auto_qmail.o
 	./load sendmail env.a getopt.a alloc.a substdio.a error.a \
-	str.a auto_qmail.o 
+	str.a auto_qmail.o
 
 sendmail.o: \
 compile sendmail.c sgetopt.h subgetopt.h substdio.h subfd.h \
@@ -2037,6 +2111,38 @@ auto_qmail.h auto_uids.h auto_spawn.h
 	./chkspawn
 	./compile spawn.c
 
+spawn-filter: \
+load spawn-filter.o auto_qmail.o getDomainToken.o \
+parse_env.o fmt_ulong.o scan_ulong.o control.o \
+open_read.o wildmat.o qregex.o makeargs.o report.o \
+case_lowerb.o constmap.o byte_chr.o byte_cr.o case_diffb.o \
+error.a env.a stralloc.a wait.a strerr.a str.a \
+getln.a substdio.a alloc.a
+	./load spawn-filter getDomainToken.o parse_env.o \
+	fmt_ulong.o scan_ulong.o control.o open_read.o \
+	wildmat.o qregex.o makeargs.o case_lowerb.o \
+	constmap.o byte_chr.o byte_cr.o case_diffb.o \
+	auto_qmail.o report.o \
+	error.a env.a stralloc.a wait.a strerr.a str.a \
+	getln.a substdio.a alloc.a
+
+spawn-filter.o: \
+compile spawn-filter.c fmt.h str.h strerr.h env.h \
+substdio.h stralloc.h error.h wait.h qregex.h \
+getDomainToken.h makeargs.h scan.h control.h \
+report.h qregex.h auto_qmail.h
+	./compile spawn-filter.c
+
+spawn-filter.0: \
+spawn-filter.8
+	nroff -t -man spawn-filter.8 > spawn-filter.0
+
+spawn-filter.8: \
+spawn-filter.9
+	cat spawn-filter.9 \
+	| sed s}QMAILHOME}"`head -n 1 conf-qmail`"}g \
+	> spawn-filter.8
+
 spf.o: \
 compile spf.c stralloc.h gen_alloc.h alloc.h ipme.h ip.h ipalloc.h \
 strsalloc.h str.h fmt.h scan.h byte.h now.h case.h
@@ -2072,7 +2178,6 @@ srs.o: \
 compile srs.c srs.h auto_qmail.h stralloc.h
 	./compile srs.c
 
-
 srsfilter: \
 load srsfilter.o srs.o qmail.o strerr.a control.o rcpthosts.o constmap.o \
 	cdb.a case.a open.a stralloc.a alloc.a getln.a fd.a wait.a sig.a \
@@ -2087,6 +2192,9 @@ compile srsfilter.c sig.h readwrite.h exit.h env.h qmail.h substdio.h strerr.h \
 substdio.h fmt.h stralloc.h srs.h
 	./compile srsfilter.c
 
+ssl_timeoutio.o: \
+compile ssl_timeoutio.c ssl_timeoutio.h select.h error.h ndelay.h
+	./compile ssl_timeoutio.c
 
 str.a: \
 makelib str_cpyb.o str_chr.o \
@@ -2103,6 +2211,10 @@ compile str_chr.c str.h
 str_cpyb.o: \
 compile str_cpyb.c str.h
 	./compile str_cpyb.c
+
+str_cspn.o: \
+compile str.h str_cspn.c
+	./compile str_cspn.c
 
 str_rchr.o: \
 compile str_rchr.c str.h
@@ -2171,10 +2283,18 @@ strerr_sys.o: \
 compile strerr_sys.c error.h strerr.h
 	./compile strerr_sys.c
 
+strpidt.o: \
+compile strpidt.c
+	./compile strpidt.c
+
 strsalloc.o: \
 compile strsalloc.c alloc.h gen_allocdefs.h stralloc.h strsalloc.h \
 gen_alloc.h
 	./compile strsalloc.c
+
+strtimet.o: \
+compile strtimet.c
+	./compile strtimet.c
 
 subfderr.o: \
 compile subfderr.c readwrite.h substdio.h subfd.h substdio.h
@@ -2222,6 +2342,55 @@ compile substdio_copy.c substdio.h
 substdo.o: \
 compile substdo.c substdio.h str.h byte.h error.h
 	./compile substdo.c
+
+surblfilter.0: surblfilter.8
+	nroff -man surblfilter.8 > surblfilter.0
+
+surblfilter.8: surblfilter.9
+	cat surblfilter.9 \
+	| sed s}QMAILHOME}"`head -n 1 conf-qmail`"}g \
+	> surblfilter.8
+
+surblfilter: \
+load surblfilter.o envread.o strerr_die.o strerr_sys.o \
+control.o alloc.o alloc_re.o error.o \
+error_str.o auto_qmail.o \
+case_startb.o str_cspn.o \
+byte_copy.o byte_chr.o byte_rchr.o byte_cr.o \
+getln.o getln2.o open_read.o \
+str_chr.o scan_xlong.o \
+now.o scan_ulong.o mess822_ok.o constmap.o \
+ip.o strsalloc.o dns.o ipalloc.o fmt_str.o fmt_ulong.o \
+socket_v6any.o socket_v4mappedprefix.o \
+sgetopt.o subgetopt.o base64sub.o \
+case_diffb.o stralloc.a substdio.a
+	./load surblfilter envread.o strerr_die.o strerr_sys.o \
+	control.o alloc.o alloc_re.o error.o \
+	error_str.o auto_qmail.o \
+	case_startb.o str_cspn.o \
+	byte_copy.o byte_chr.o byte_rchr.o byte_cr.o \
+	getln.o getln2.o open_read.o \
+	str_chr.o scan_xlong.o \
+	now.o scan_ulong.o mess822_ok.o constmap.o \
+	ip.o strsalloc.o dns.o ipalloc.o fmt_str.o fmt_ulong.o \
+	socket_v6any.o socket_v4mappedprefix.o \
+	sgetopt.o subgetopt.o base64sub.o \
+	case_diffb.o stralloc.a substdio.a $(LIBRESOLV)
+
+surblfilter.o: \
+compile surblfilter.c alloc.h error.h str.h case.h \
+constmap.h auto_qmail.h stralloc.h env.h control.h \
+strerr.h substdio.h getln.h byte.h dns.h ip.h \
+ipalloc.h mess822.h scan.h subgetopt.h uint64.h \
+base64.h
+	./compile surblfilter.c
+
+surblqueue: \
+surblqueue.sh conf-qmail
+	cat warn-auto.sh surblqueue.sh \
+	| sed s}QMAIL}"`head -n 1 conf-qmail`"}g \
+	> surblqueue
+	chmod 755 surblqueue
 
 syslog.lib: \
 trysyslog.c compile load
@@ -2278,18 +2447,19 @@ timeoutwrite.o: \
 compile timeoutwrite.c timeoutwrite.h select.h error.h readwrite.h
 	./compile timeoutwrite.c
 
-qmail-smtpd: tls.o ssl_timeoutio.o ndelay.a
-qmail-remote: tls.o ssl_timeoutio.o
-qmail-smtpd.o: tls.h ssl_timeoutio.h
-qmail-remote.o: tls.h ssl_timeoutio.h
+time_t_size.h: time_t_size.c compile load
+	(./compile time_t_size.c && ./load time_t_size && \
+           ./time_t_size) > time_t_size.h
+	rm -f time_t_size.o time_t_size
 
 tls.o: \
 compile tls.c exit.h error.h
 	./compile tls.c
 
-ssl_timeoutio.o: \
-compile ssl_timeoutio.c ssl_timeoutio.h select.h error.h ndelay.h
-	./compile ssl_timeoutio.c
+tmprsadh: \
+update_tmprsadh
+	echo "Creating new temporary RSA and DH parameters"
+	./update_tmprsadh
 
 token822.o: \
 compile token822.c stralloc.h gen_alloc.h alloc.h str.h token822.h \
@@ -2311,6 +2481,25 @@ tryulong32.c compile load uint32.h1 uint32.h2
 	&& cat uint32.h2 || cat uint32.h1 ) > uint32.h
 	rm -f tryulong32.o tryulong32
 
+uint64.h: \
+tryulong64.c compile load uint64.h1 uint64.h2
+	( ( ./compile tryulong64.c && ./load tryulong64 && \
+	./tryulong64 ) >/dev/null 2>&1 \
+	&& cat uint64.h1 || cat uint64.h2 ) > uint64.h
+	rm -f tryulong64.o tryulong64
+
+update_tmprsadh: \
+conf-qmail conf-users conf-groups update_tmprsadh.sh
+	@cat update_tmprsadh.sh\
+	| sed s}UGQMAILD}"`head -n 2 conf-users|tail -1`:`head -n 1 conf-groups|tail -1`"}g \
+	| sed s}QMAIL}"`head -n 1 conf-qmail`"}g \
+	> $@
+	chmod 755 update_tmprsadh
+
+utf8.o: \
+compile utf8.c
+	./compile utf8.c
+
 wait.a: \
 makelib wait_pid.o wait_nohang.o
 	./makelib wait.a wait_pid.o wait_nohang.o
@@ -2323,201 +2512,6 @@ wait_pid.o: \
 compile wait_pid.c error.h haswaitp.h
 	./compile wait_pid.c
 
-makeargs.o: compile makeargs.c alloc.h str.h alloc.h stralloc.h
-	./compile makeargs.c
-
-spawn-filter: \
-load spawn-filter.o auto_qmail.o getDomainToken.o \
-parse_env.o fmt_ulong.o scan_ulong.o control.o \
-open_read.o wildmat.o qregex.o makeargs.o report.o \
-case_lowerb.o constmap.o byte_chr.o byte_cr.o case_diffb.o \
-error.a env.a stralloc.a wait.a strerr.a str.a \
-getln.a substdio.a alloc.a
-	./load spawn-filter getDomainToken.o parse_env.o \
-	fmt_ulong.o scan_ulong.o control.o open_read.o \
-	wildmat.o qregex.o makeargs.o case_lowerb.o \
-	constmap.o byte_chr.o byte_cr.o case_diffb.o \
-	auto_qmail.o report.o \
-	error.a env.a stralloc.a wait.a strerr.a str.a \
-	getln.a substdio.a alloc.a
-
-spawn-filter.o: \
-compile spawn-filter.c fmt.h str.h strerr.h env.h \
-substdio.h stralloc.h error.h wait.h qregex.h \
-getDomainToken.h makeargs.h scan.h control.h \
-report.h qregex.h auto_qmail.h
-	./compile spawn-filter.c
-
-qregex.o: \
-compile qregex.c qregex.h case.h stralloc.h constmap.h substdio.h byte.h env.h
-	./compile qregex.c
-
-getDomainToken.o: \
-compile getDomainToken.c getDomainToken.h \
-parse_env.h wildmat.h
-	./compile getDomainToken.c
-
-parse_env.o: \
-compile parse_env.c parse_env.h
-	./compile parse_env.c
-
 wildmat.o: \
 compile wildmat.c
 	./compile wildmat.c
-
-report.o: \
-compile report.c substdio.h subfd.h strerr.h report.h \
-getDomainToken.h
-	./compile report.c
-
-spawn-filter.0: \
-spawn-filter.8
-	nroff -t -man spawn-filter.8 > spawn-filter.0
-
-spawn-filter.8: \
-spawn-filter.9
-	cat spawn-filter.9 \
-	| sed s}QMAILHOME}"`head -n 1 conf-qmail`"}g \
-	> spawn-filter.8
-
-str_cspn.o: \
-compile str.h str_cspn.c
-	./compile str_cspn.c
-
-mess822_ok.o: \
-compile mess822_ok.c uint64.h
-	./compile mess822_ok.c
-
-surblfilter.0: surblfilter.8
-	nroff -man surblfilter.8 > surblfilter.0
-
-surblfilter.8: surblfilter.9
-	cat surblfilter.9 \
-	| sed s}QMAILHOME}"`head -n 1 conf-qmail`"}g \
-	> surblfilter.8
-
-surblfilter: \
-load surblfilter.o envread.o strerr_die.o strerr_sys.o \
-control.o alloc.o alloc_re.o error.o \
-error_str.o auto_qmail.o \
-case_startb.o str_cspn.o \
-byte_copy.o byte_chr.o byte_rchr.o byte_cr.o \
-getln.o getln2.o open_read.o \
-str_chr.o scan_xlong.o \
-now.o scan_ulong.o mess822_ok.o constmap.o \
-ip.o strsalloc.o dns.o ipalloc.o fmt_str.o fmt_ulong.o \
-socket_v6any.o socket_v4mappedprefix.o \
-sgetopt.o subgetopt.o base64sub.o \
-case_diffb.o stralloc.a substdio.a
-	./load surblfilter envread.o strerr_die.o strerr_sys.o \
-	control.o alloc.o alloc_re.o error.o \
-	error_str.o auto_qmail.o \
-	case_startb.o str_cspn.o \
-	byte_copy.o byte_chr.o byte_rchr.o byte_cr.o \
-	getln.o getln2.o open_read.o \
-	str_chr.o scan_xlong.o \
-	now.o scan_ulong.o mess822_ok.o constmap.o \
-	ip.o strsalloc.o dns.o ipalloc.o fmt_str.o fmt_ulong.o \
-	socket_v6any.o socket_v4mappedprefix.o \
-	sgetopt.o subgetopt.o base64sub.o \
-	case_diffb.o stralloc.a substdio.a $(LIBRESOLV)
-
-surblfilter.o: \
-compile surblfilter.c alloc.h error.h str.h case.h \
-constmap.h auto_qmail.h stralloc.h env.h control.h \
-strerr.h substdio.h getln.h byte.h dns.h ip.h \
-ipalloc.h mess822.h scan.h subgetopt.h uint64.h \
-base64.h
-	./compile surblfilter.c
-
-surblqueue: \
-surblqueue.sh conf-qmail
-	cat warn-auto.sh surblqueue.sh \
-	| sed s}QMAIL}"`head -n 1 conf-qmail`"}g \
-	> surblqueue
-	chmod 755 surblqueue
-
-hastai.h: \
-trytai.c compile load
-	(( ./compile trytai.c && ./load trytai -ltai) >/dev/null \
-	2>&1 \
-	&& echo \#define HASTAI 1 || exit 0 ) > hastai.h
-	rm -f trytai.o trytai
-
-uint64.h: \
-tryulong64.c compile load uint64.h1 uint64.h2
-	( ( ./compile tryulong64.c && ./load tryulong64 && \
-	./tryulong64 ) >/dev/null 2>&1 \
-	&& cat uint64.h1 || cat uint64.h2 ) > uint64.h
-	rm -f tryulong64.o tryulong64
-
-base64sub.o: \
-compile base64sub.c base64.h stralloc.h substdio.h str.h
-	./compile base64sub.c
-
-DKIMHDRS = dkim.h dkimbase.h dkimsign.h dkimverify.h time_t_size.h
-DKIMSRCS = dkimfuncs.cpp dkimbase.cpp
-DKIMOBJS = $(DKIMSRCS:.cpp=.o)
-
-time_t_size.h: time_t_size.c compile load
-	(./compile time_t_size.c && ./load time_t_size && \
-        	./time_t_size) > time_t_size.h
-	rm -f time_t_size.o time_t_size
-
-dkimfuncs.o: dkimfuncs.cpp time_t_size.h
-	c++ -g -DHAVE_EVP_SHA256 -c dkimfuncs.cpp
-
-dkimverify.o: dkim.h dns_text.h dkimverify.h dkimverify.cpp time_t_size.h
-	c++ -g -DHAVE_EVP_SHA256 -c dkimverify.cpp
-
-dkimsign.o: dkim.h dkimsign.h dkimsign.cpp
-	c++ -g -DHAVE_EVP_SHA256 -c dkimsign.cpp
-
-dkim: libdkim.a dkim.o dns_text.h dns_text.o \
-error.o alloc.o alloc_re.o str.a stralloc.a dns.lib
-	c++ -o dkim $(LFLAGS) -L. dkim.o dns_text.o str.a \
-	error.o alloc.o alloc_re.o stralloc.a libdkim.a \
-	`cat dns.lib` -lcrypto
-
-dkim.o: dkim.c $(DKIMHDRS)
-	./compile -c -g -DHAVE_OPENSSL_EVP_H -DHAVE_EVP_SHA256 -I. -DHAVE_EVP_SHA256 dkim.c
-
-dns_text.o: compile dns_text.c dns.h dns_text.h
-	./compile -I. dns_text.c
-
-libdkim.a: $(DKIMOBJS) dkimverify.o dkimsign.o makelib time_t_size.h
-	rm -f libdkim.a
-	./makelib libdkim.a $(DKIMOBJS) dkimsign.o dkimverify.o
-.cpp.o:
-	c++ -g -I. -DHAVE_EVP_SHA256 $(CFLAGS) $(INCL) -c $<
-
-cert cert-req: Makefile-cert
-	@$(MAKE) -sf Makefile-cert $@
-
-Makefile-cert: \
-conf-qmail conf-users conf-groups Makefile-cert.mk
-	@cat Makefile-cert.mk \
-	| sed s}QMAIL}"`head -n 1 conf-qmail`"}g \
-	> $@
-
-update_tmprsadh: \
-conf-qmail conf-users conf-groups update_tmprsadh.sh
-	@cat update_tmprsadh.sh\
-	| sed s}UGQMAILD}"`head -2 conf-users|tail -1`:`head -1 conf-groups|tail -1`"}g \
-	| sed s}QMAIL}"`head -1 conf-qmail`"}g \
-	> $@
-	chmod 755 update_tmprsadh
-
-tmprsadh: \
-update_tmprsadh
-	echo "Creating new temporary RSA and DH parameters"
-	./update_tmprsadh
-
-policy.o: policy.c policy.h conf-policy conf-qmail
-	@cat conf-policy \
-	| sed s}QMAILDIR}"`head -n 1 conf-qmail`"}g \
-	> conf-policy.temp
-	./compile policy.c `head -n 1 conf-policy.temp`
-
-helodnscheck: helodnscheck.cpp
-	c++ -o helodnscheck helodnscheck.cpp
