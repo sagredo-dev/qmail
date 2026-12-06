@@ -1,7 +1,6 @@
 # Configure/install the following as per notes.sagredo.eu guide:
 # - control files: me, defaultdomain, defaulthost, plusdomain, rcpthosts, spfbehavior,
-#   bouncefrom, bouncehost, databytes, queuelifetime, maxrcpt, brtlimit, defaultdelivery,
-#   tlsserverciphers.
+#   bouncefrom, bouncehost, databytes, queuelifetime, maxrcpt, brtlimit, tlsserverciphers.
 # - aliases
 # - SPF
 # - SRS (uses control/me as the srs_domain)
@@ -95,6 +94,7 @@ LOGDIR="/var/log"
 BINDIR="/usr/local/bin"
 GREEN='\033[1;32m'
 NC='\033[0m' # No Color
+VPOPMAIL=$(getent passwd $(head -n 9 $SRCDIR/conf-users | tail -1) | cut -d: -f6)
 
 mkdir -p $LOGDIR $BINDIR
 
@@ -184,13 +184,6 @@ fi
 if check_file "QMAIL/control/spfbehavior"; then
   echo "Putting '3' in control/spfbehavior..."
   echo 3 > QMAIL/control/spfbehavior
-fi
-
-VPOPMAIL=$(getent passwd $(head -n 9 $SRCDIR/conf-users | tail -1) | cut -d: -f6)
-# defaultdelivery
-if check_file "QMAIL/control/defaultdelivery"; then
-  echo "Putting \"| ${VPOPMAIL}/bin/vdelivermail '' delete\" in control/defaultdelivery..."
-  echo "| ${VPOPMAIL}/bin/vdelivermail '' delete" > QMAIL/control/defaultdelivery
 fi
 
 # concurrencyincoming
