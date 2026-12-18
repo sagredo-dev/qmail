@@ -4,7 +4,7 @@ QMAILDIR=$(getent passwd qmaild | cut -d: -f6)
 QMAILDUID=`id -u vpopmail`
 NOFILESGID=`id -g vpopmail`
 MAXSMTPD=`cat $QMAILDIR/control/concurrencyincoming`
-SOFTLIMIT=`cat $QMAILDIR/control/softlimit`
+SOFTLIMIT=70000000
 LOCAL=`head -1 $QMAILDIR/control/me`
 TCPRULES_DIR=$QMAILDIR/control
 
