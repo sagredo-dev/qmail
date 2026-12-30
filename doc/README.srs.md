@@ -66,6 +66,7 @@ You can change this behavior using the following environment variables:
     QMAILINJECT_SKIP_SRS: qmail-inject will not call srsforward() even if EXT and HOST are set.
 
 # More about SRS
+- http://www.open-spf.org/SRS
 - https://intodns.ai/learn/sender-rewriting-scheme
 - http://www.libsrs2.org/
 - http://wooledge.org/~greg/qmail-srs.html
