@@ -855,12 +855,11 @@ static int realrcpt (stralloc *sender, stralloc *rcpt)
                 /* Search for the outer CHKUSER_MAILMAN_DASH character */
                 for (offset = user.len - 2; offset > 0; --offset) {
                         if (*(user.s + offset) == CHKUSER_MAILMAN_DASH)  {
-                                if (!stralloc_copy (&tmp_path, &domain_path)) DIE_NOMEM();
-                                if (!stralloc_cats (&tmp_path, "/")) DIE_NOMEM();
-				if (!stralloc_cats (&alias_path, "/.qmail-")) DIE_NOMEM();
-                                if (!stralloc_catb (&tmp_path, user.s, offset)) DIE_NOMEM();
-                                if (!stralloc_0 (&tmp_path)) DIE_NOMEM();
-                                fd_file = open_read (tmp_path.s);
+                                if (!stralloc_copy (&alias_path, &domain_path)) DIE_NOMEM();
+                                if (!stralloc_cats (&alias_path, "/.qmail-")) DIE_NOMEM();
+                                if (!stralloc_catb (&alias_path, user.s, offset)) DIE_NOMEM();
+                                if (!stralloc_0 (&alias_path)) DIE_NOMEM();
+                                fd_file = open_read (alias_path.s);
 	                        read_char = 0;
         	                if (fd_file != -1) {
                 	                read_char = read (fd_file, read_buf, sizeof(read_buf) - 1);
@@ -869,7 +868,7 @@ static int realrcpt (stralloc *sender, stralloc *rcpt)
                                 }
 	                        read_buf[read_char] = 0;
 
-        	                if ( strstr(read_buf, CHKUSER_MAILMAN_STRING) == NULL ) {
+        	                if ( strstr(read_buf, CHKUSER_MAILMAN_STRING) != NULL ) {
 	                                retstat = CHKUSER_OK;
 	                                break;
 	                        }
